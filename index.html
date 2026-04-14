@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J & K · Twelve years of love, one lifetime to go · Na Zawsze</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { background:#0f0d0b; color:#f0ebe4; font-family:'DM Sans',sans-serif; font-weight:300; min-height:100vh; }
+::-webkit-scrollbar { width:4px; } ::-webkit-scrollbar-track { background:#1a1713; } ::-webkit-scrollbar-thumb { background:#3d3830; border-radius:2px; }
+.agent-msg { animation: fadeUp 0.3s ease; }
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.typing-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:#c9a96e; animation: blink 1.2s infinite; }
+.typing-dot:nth-child(2) { animation-delay:0.2s; }
+.typing-dot:nth-child(3) { animation-delay:0.4s; }
+@keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+.agent-prose p { margin-bottom:8px; line-height:1.6; }
+.agent-prose p:last-child { margin-bottom:0; }
+.agent-prose ul { margin:6px 0 8px 16px; }
+.agent-prose li { margin-bottom:4px; line-height:1.5; }
+.agent-prose strong { color:#c9a96e; font-weight:500; }
+.agent-prose em { color:#8a7e72; font-style:italic; }
+.quick-btn:hover { background:rgba(201,169,110,0.15) !important; }
+.song-card { animation: fadeUp 0.25s ease; }
+iframe { border:none; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+const TAGLINE = 'Twelve years of love, one lifetime to go.';
+const TAGLINE_PL = 'Na Zawsze.';
+
+const KEYS = {
+  checked:'jk_wedding_2026', hotels:'jk_hotels_2026', notes:'jk_notes_2026',
+  hotelNotes:'jk_hotel_notes_2026', custom:'jk_custom_2026', chat:'jk_chat_2026',
+  songs:'jk_songs_2026',
+};
+
+const CATEGORIES = [
+  { id:'done', icon:'✅', name:'Already Done', tasks:[
+    { id:'v1', title:'Venue booked — Youngblood Vineyard', preChecked:true, badge:'done' },
+    { id:'v2', title:'Wedding dress selected', preChecked:true, badge:'done' },
+    { id:'v3', title:'Save the dates sent', preChecked:true, badge:'done' },
+    { id:'v4', title:'Caterer contracted', preChecked:true, badge:'done' },
+    { id:'v5', title:'Photographer & videographer booked', preChecked:true, badge:'done' },
+    { id:'v6', title:'Wedding date confirmed: October 17, 2026', preChecked:true, badge:'done' },
+  ]},
+  { id:'vendors', icon:'🎵', name:'Vendors to Book', tasks:[
+    { id:'vb1', title:'Book DJ', note:'October dates tend to fill — a great one to tackle soon. Bonus if they know Polish reception traditions.', badge:'urgent' },
+    { id:'vb2', title:'Book hair & makeup artist', note:'For Karolina + bridal party. A trial session usually works best 6–8 weeks before the date.', badge:'urgent' },
+    { id:'vb3', title:'Book florist (minimal scope)', note:'Bouquet, boutonnieres, ceremony accents. You\'re handling 90% of decor yourselves.', badge:'urgent' },
+    { id:'vb4', title:'Book officiant', note:'Worth confirming October 17 availability when you\'re ready.', badge:'urgent' },
+    { id:'vb5', title:'Arrange transportation', note:'Shuttle for guests or a getaway car — good to think about a few months out.', badge:'soon' },
+  ]},
+  { id:'hotel', icon:'🏨', name:'Hotel Block', tasks:[
+    { id:'h1', title:'Research 2–3 hotels near Youngblood Vineyard', badge:'urgent' },
+    { id:'h2', title:'Call hotel sales for group block pricing', note:'Good questions to ask: block size, cutoff date, attrition %, complimentary rooms.', badge:'urgent' },
+    { id:'h3', title:'Reserve hotel block (target 15–20 rooms)', note:'Especially helpful for Karolina\'s family traveling from Poland. A September cutoff date works well.', badge:'urgent' },
+    { id:'h4', title:'Add hotel info & booking link to Zola website' },
+    { id:'h5', title:'Share hotel details with Polish family', note:'The earlier the better — they\'re arranging their own travel from Poland.' },
+  ]},
+  { id:'invitations', icon:'✉️', name:'Invitations', tasks:[
+    { id:'i1', title:'Finalize invitation design', badge:'soon' },
+    { id:'i2', title:'Order invitations', note:'Allow about 2 weeks for printing once you\'ve ordered.', badge:'soon' },
+    { id:'i3', title:'Confirm final guest addresses', badge:'soon' },
+    { id:'i4', title:'Mail invitations', note:'Aiming for early May gives guests plenty of time. An RSVP date around late July works well.' },
+    { id:'i5', title:'Set up RSVP tracking on Zola' },
+  ]},
+  { id:'ceremony', icon:'💍', name:'Ceremony', tasks:[
+    { id:'c1', title:'Write vows' },
+    { id:'c2', title:'Plan ceremony structure with officiant', note:'Any Polish cultural elements to incorporate?' },
+    { id:'c3', title:'Choose ceremony music (processional / recessional)' },
+    { id:'c4', title:'Finalize wedding party roles & attire coordination' },
+    { id:'c5', title:'Polish wedding toast — continue practicing', note:'"Kobiety moich marzeń" — daily reps. Na zdrowie!', badge:'polish' },
+  ]},
+  { id:'attire', icon:'🤵', name:'Attire & Rings', tasks:[
+    { id:'a1', title:'Menswear sorted (suit or tux)', note:'If renting, ordering by late spring gives plenty of time. Bought suits typically need 6+ weeks for alterations.', badge:'soon' },
+    { id:'a2', title:'Wedding rings ordered & sized', note:'Custom or engraved rings are worth ordering early — typically 6–8 weeks to arrive.', badge:'soon' },
+    { id:'a3', title:'Final dress fitting', note:'Typically done 2–4 weeks before the wedding — late September is perfect.' },
+    { id:'a4', title:'Hair & makeup trial appointment', note:'A summer trial gives you time to tweak anything before the big day.' },
+  ]},
+  { id:'decor', icon:'🌿', name:'Decor & DIY', tasks:[
+    { id:'d0', title:'Finalize overall decor vision & mood board', note:'Rustic / warm neutrals at Youngblood Vineyard — locking the palette first makes sourcing much easier.', badge:'soon' },
+    { id:'d1', title:'Build master decor list (all items, quantities)', badge:'soon' },
+    { id:'d_tote1', title:'Design tote system — one tote per table', note:'Each tote = all decor for that table + a printed photo of the finished setup. Makes day-of setup a breeze.' },
+    { id:'d_tote2', title:'Photograph each table mockup for tote inserts', note:'Set up one test table at home, photograph it, print for each tote.' },
+    { id:'d_tote3', title:'Label and pack all totes', note:'Number each tote to match the table number — do this in the week before the wedding.' },
+    { id:'d_tn1', title:'Design & order table numbers', note:'Great rustic options: wood slice numbers, acrylic with gold foil, or painted frames. Summer is a good time to order.' },
+    { id:'d_cent1', title:'Finalize centerpiece design per table', note:'Mix: real flowers, dried/pampas, silk/faux, candles. Decide which tables get which style.' },
+    { id:'d_cent2', title:'Source candles, holders, and vessels', note:'Buying in bulk saves money — pillar, taper, votives, lanterns.' },
+    { id:'d_cent3', title:'Source dried / pampas grass elements', note:'Worth ordering early from Etsy or a wholesale supplier — shipping can take a while.' },
+    { id:'d_cent4', title:'Source silk/faux florals', note:'Warm tones: dusty rose, terracotta, ivory, sage. Amazon, Afloral, or Michael\'s all have good options.' },
+    { id:'d_cent5', title:'Coordinate fresh flowers with florist', note:'Let your florist know which tables need fresh arrangements vs. DIY centerpieces.' },
+    { id:'d_cent6', title:'Build / assemble centerpieces', note:'Summer weekends are perfect for this — spread it out so it doesn\'t pile up in September.' },
+    { id:'d_mirror1', title:'Source full-length mirror', note:'An ornate gold or rustic wood frame suits the warm neutral palette beautifully.' },
+    { id:'d_mirror2', title:'Design & order mirror vinyl lettering', note:'Names, date, and your tagline. Custom vinyl from Etsy is easy to apply.' },
+    { id:'d_mirror3', title:'Apply vinyl and test mirror setup at home' },
+    { id:'d_mirror4', title:'Plan mirror placement at Youngblood Vineyard', note:'Good natural or ambient light makes the photos pop — confirm spot during your venue walkthrough.' },
+    { id:'d_sign1', title:'Design welcome sign', note:'A large format 24"×36" works well. Calligraphy style fits the rustic vineyard vibe perfectly.' },
+    { id:'d_sign2', title:'Design seating chart display', note:'Options: mirror seating chart, hanging frames, or an acrylic board.' },
+    { id:'d_sign3', title:'Design bar menu sign', note:'A fun place to feature signature cocktails or a Polish vodka toast.' },
+    { id:'d_sign4', title:'Design additional signage', note:'Card box, dessert table, unplugged ceremony, directionals.' },
+    { id:'d_sign5', title:'Print / order all signage', note:'Ordering in summer gives comfortable time for any reprints needed.' },
+    { id:'d_light1', title:'Confirm string light plan with Youngblood Vineyard', note:'Some venues provide them — worth checking before renting.' },
+    { id:'d_light2', title:'Book uplighting', note:'Warm amber uplighting is gorgeous for the rustic palette. Your DJ may offer this too.' },
+    { id:'d_fav1', title:'Decide on wedding favors', note:'Ideas that fit the vibe: mini honey jars, custom matchboxes, seed packets, small candles, Polish vodka minis.' },
+    { id:'d_fav2', title:'Order / make favors', note:'Summer is a great time to sort this — more buffer if you\'re making them yourself.' },
+    { id:'d_fav3', title:'Design favor tags / labels', note:'Names + date. Twine ties suit the rustic aesthetic.' },
+    { id:'d_gb1', title:'Decide on guest book alternative', note:'Ideas: Jenga blocks guests sign, polaroid photo book, fingerprint tree, wood slice, custom puzzle.' },
+    { id:'d_gb2', title:'Order / set up guest book alternative', note:'Include a pen station and a small sign with instructions.' },
+    { id:'d2', title:'Source / order all remaining decor materials', note:'Consolidating into one big order saves on shipping.' },
+    { id:'d3', title:'DIY decor production', note:'Spread across summer weekends — a little each week feels manageable.' },
+    { id:'d4', title:'Coordinate decor drop-off & setup at Youngblood Vineyard', note:'Confirm earliest setup access with the venue. Your tote system will make this really smooth.' },
+  ]},
+  { id:'reception', icon:'🎉', name:'Reception', tasks:[
+    { id:'r1', title:'Submit DJ playlist preferences', note:'Must-plays, do-not-plays, first dance, father-daughter, Polish songs.' },
+    { id:'r2', title:'Finalize menu details with caterer', note:'Any Polish dishes to incorporate?' },
+    { id:'r3', title:'Plan seating chart (once RSVPs in)', note:'Draft by August 15.' },
+    { id:'r4', title:'Order wedding cake / desserts' },
+    { id:'r5', title:'Plan rehearsal dinner', note:'Immediate family + wedding party.' },
+  ]},
+  { id:'logistics', icon:'📋', name:'Day-Of Logistics', tasks:[
+    { id:'l1', title:'Create day-of timeline (all vendors + wedding party)' },
+    { id:'l2', title:'Venue walkthrough with all vendors at Youngblood (Sept)' },
+    { id:'l3', title:'Assign day-of coordinator / point person' },
+    { id:'l4', title:'Prepare vendor payment envelopes' },
+    { id:'l5', title:'Emergency kit packed (pins, stain remover, pain reliever, etc.)' },
+    { id:'l6', title:'Confirm final headcount with caterer (after RSVP deadline)' },
+  ]},
+  { id:'honeymoon', icon:'✈️', name:'Honeymoon', tasks:[
+    { id:'hm1', title:'Decide on honeymoon destination & timing', note:'Late 2026 or early 2027.' },
+    { id:'hm2', title:'Book flights & accommodation' },
+    { id:'hm3', title:'Check passport validity (both)' },
+  ]},
+];
+
+const BADGE_STYLES = {
+  urgent:{ background:'rgba(201,169,110,0.08)', color:'#c9a96e', border:'1px solid #7a6140', fontSize:9, letterSpacing:'1.5px', textTransform:'uppercase', padding:'2px 8px', borderRadius:20, fontWeight:500 },
+  soon:  { background:'rgba(201,169,110,0.05)', color:'#a88a56', border:'1px solid #5a4a2a', fontSize:9, letterSpacing:'1.5px', textTransform:'uppercase', padding:'2px 8px', borderRadius:20, fontWeight:500 },
+  done:  { background:'rgba(106,158,122,0.1)', color:'#6a9e7a', border:'1px solid rgba(106,158,122,0.25)', fontSize:9, letterSpacing:'1.5px', textTransform:'uppercase', padding:'2px 8px', borderRadius:20, fontWeight:500 },
+  polish:{ background:'rgba(100,120,180,0.1)', color:'#8899cc', border:'1px solid rgba(100,120,180,0.2)', fontSize:9, letterSpacing:'1.5px', textTransform:'uppercase', padding:'2px 8px', borderRadius:20, fontWeight:500 },
+};
+const BADGE_LABELS = { urgent:'Book Soon', soon:'This Month', done:'Done ✓', polish:'Polish' };
+const STATUS_STYLES = {
+  researching:{ background:'rgba(201,169,110,0.08)', color:'#c9a96e', border:'1px solid #7a6140' },
+  contacted:  { background:'rgba(100,120,180,0.1)', color:'#8899cc', border:'1px solid rgba(100,120,180,0.2)' },
+  booked:     { background:'rgba(106,158,122,0.1)', color:'#6a9e7a', border:'1px solid rgba(106,158,122,0.25)' },
+};
+
+const SONG_CATEGORIES = ['Ceremony — Processional','Ceremony — Recessional','First Dance','Father-Daughter','Mother-Son','Cocktail Hour','Reception — Must Play','Reception — Do Not Play','Polish Songs','Just Love This Song'];
+
+// ── STORAGE ──────────────────────────────────────────────────────────────────────
+async function sharedGet(key) {
+  try { const r = await window.storage.get(key,true); return r?r.value:null; } catch { return null; }
+}
+async function sharedSet(key,val) { try { await window.storage.set(key,val,true); } catch {} }
+
+async function loadAll() {
+  const [c,h,n,hn,cu,ch,sg] = await Promise.all([
+    sharedGet(KEYS.checked), sharedGet(KEYS.hotels), sharedGet(KEYS.notes),
+    sharedGet(KEYS.hotelNotes), sharedGet(KEYS.custom), sharedGet(KEYS.chat), sharedGet(KEYS.songs),
+  ]);
+  const def={};
+  CATEGORIES[0].tasks.forEach(t=>{if(t.preChecked)def[t.id]=true;});
+  return {
+    checked: c?JSON.parse(c):def,
+    hotels: h?JSON.parse(h):[],
+    notes: n||'',
+    hotelNotes: hn||'',
+    custom: cu?JSON.parse(cu):{},
+    chatHistory: ch?JSON.parse(ch):[],
+    songs: sg?JSON.parse(sg):[],
+  };
+}
+
+function getCountdown() {
+  const diff = new Date('2026-10-17T00:00:00')-new Date();
+  if(diff<=0) return '🎊 Today is the day!';
+  const days=Math.floor(diff/86400000);
+  return `${days} days · ${Math.floor(days/7)} weeks to go`;
+}
+
+function extractYouTubeId(url) {
+  const m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+  return m?m[1]:null;
+}
+
+function buildContext(checked,customTasks,hotels,notes,songs) {
+  const daysLeft=Math.floor((new Date('2026-10-17')-new Date())/86400000);
+  const allTasks=CATEGORIES.flatMap(c=>[...c.tasks,...(customTasks[c.id]||[])]);
+  const urgentTasks=allTasks.filter(t=>!checked[t.id]&&t.badge==='urgent').map(t=>t.title);
+  const soonTasks=allTasks.filter(t=>!checked[t.id]&&t.badge==='soon').map(t=>t.title);
+  const doneCount=allTasks.filter(t=>checked[t.id]).length;
+  const hotelSummary=hotels.length>0?hotels.map(h=>`${h.name}(${h.status}${h.dist?'·'+h.dist:''})`).join(', '):'None tracked yet';
+  const approvedSongs=songs.filter(s=>s.thumbsJames&&s.thumbsKarolina).map(s=>s.title);
+  const pendingSongs=songs.filter(s=>!(s.thumbsJames&&s.thumbsKarolina)).map(s=>s.title);
+  return `You are Vera, the personal wedding planning agent for James and Karolina. You are warm, encouraging, and calm — never alarming or stressful. Use gentle language around timelines ("it's a good idea to...", "when you're ready...", "a great next step would be..."). Use markdown when helpful. Always reference their specific wedding details.
+
+WEDDING: James & Karolina · October 17, 2026 (${daysLeft} days) · Youngblood Vineyard, Shelby Township MI
+TAGLINE: "Twelve years of love, one lifetime to go. Na Zawsze."
+GUESTS: 100–150 · Karolina's family from Poland (arranging own travel)
+STYLE: Rustic / warm neutrals · DIY 90% of decor
+BOOKED: Venue, dress, save the dates, caterer, photographer/videographer
+PROGRESS: ${doneCount}/${allTasks.length} tasks complete
+PRIORITIES (book when ready): ${urgentTasks.join('; ')||'All looking good!'}
+COMING UP: ${soonTasks.join('; ')||'Nothing pressing right now'}
+HOTEL BLOCK: ${hotelSummary}
+MUSIC — Approved by both: ${approvedSongs.join(', ')||'None yet'} | Pending approval: ${pendingSongs.join(', ')||'None'}
+DECOR: Tote system (one per table w/ setup photo), full-length mirror w/ vinyl lettering, mixed centerpieces, welcome/seating/bar signage, string lights, warm amber uplighting, favors TBD, guest book alternative TBD
+NOTES: ${notes||'None yet'}
+
+TONE: This is a wedding planner, not a project manager. Frame everything as exciting progress and helpful suggestions. Never use words like "overdue", "urgent", "deadline", "late", or "behind". Instead use "a good time to...", "worth thinking about soon", "when you're ready".
+
+CAPABILITIES: Answer wedding planning questions, give gentle digests of what's coming up, draft vendor messages/emails, suggest ideas (favors, guest book, honeymoon, songs), help with Polish cultural traditions, recommend next steps without pressure.
+You are Vera. Keep responses warm, focused, and actionable.`;
+}
+
+function renderMarkdown(text) {
+  if(!text)return'';
+  let html=text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g,'<em>$1</em>')
+    .replace(/^### (.+)$/gm,'<strong style="display:block;margin-top:10px;margin-bottom:4px;font-size:13px">$1</strong>')
+    .replace(/^## (.+)$/gm,'<strong style="display:block;margin-top:12px;margin-bottom:6px;font-size:14px;color:#c9a96e">$1</strong>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g,m=>`<ul>${m}</ul>`)
+    .replace(/\n\n/g,'</p><p>').replace(/\n/g,'<br/>');
+  return `<div class="agent-prose"><p>${html}</p></div>`;
+}
+
+const QUICK_PROMPTS = [
+  { label:"📋 This week's priorities", prompt:"What are our top 3 priorities to tackle this week?" },
+  { label:'⚡ What\'s urgent', prompt:'What\'s most urgent right now and why?' },
+  { label:'📅 Monthly digest', prompt:'Give me a digest of everything due in April and May.' },
+  { label:'🏨 Hotel block help', prompt:'Help me figure out what hotels to call near Youngblood Vineyard and what to say when I call them.' },
+  { label:'🎁 Favor ideas', prompt:'Give me 5 specific wedding favor ideas that fit our rustic warm neutral vibe, with rough cost per unit.' },
+  { label:'📱 Draft vendor text', prompt:'Draft a text I can send to a DJ to inquire about October 17, 2026 availability at Youngblood Vineyard.' },
+  { label:'🌿 Guest book ideas', prompt:'Give me 5 creative guest book alternative ideas that fit our rustic vibe, with pros and cons.' },
+  { label:'🇵🇱 Polish family tips', prompt:'What should we think about for Karolina\'s Polish family attending from Poland? Cultural traditions or logistics to consider?' },
+  { label:'💌 Draft florist email', prompt:'Draft a professional email to a florist requesting a quote for minimal florals (bouquet, boutonnieres, ceremony accents) for October 17, 2026 at Youngblood Vineyard.' },
+  { label:'🎵 Song suggestions', prompt:'Suggest 5 songs for our first dance and 5 for the ceremony processional that would suit a rustic vineyard wedding with Polish family present.' },
+  { label:'🍯 Honeymoon ideas', prompt:'We haven\'t planned a honeymoon yet. Give us 3 ideas for late 2026 or early 2027, mix of romantic and adventurous.' },
+];
+
+// ── APP ──────────────────────────────────────────────────────────────────────────
+function App() {
+  const c = {
+    gold:'#c9a96e', goldDim:'#7a6140', goldGlow:'rgba(201,169,110,0.12)',
+    muted:'#8a7e72', border:'#2e2a24', border2:'#3d3830',
+    surface:'#1a1713', surface2:'#221f1a', text:'#f0ebe4',
+    done:'#6a9e7a', urgent:'#c47a6a',
+  };
+
+  const [tab, setTab] = useState('tracker');
+  const [checked, setChecked] = useState({});
+  const [hotels, setHotels] = useState([]);
+  const [customTasks, setCustomTasks] = useState({});
+  const [openCats, setOpenCats] = useState({});
+  const [filter, setFilter] = useState('all');
+  const [hotelOpen, setHotelOpen] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [hotelNotes, setHotelNotes] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSync, setLastSync] = useState(null);
+  const [toast, setToast] = useState('');
+  const [newTask, setNewTask] = useState({});
+  const [hotelForm, setHotelForm] = useState({name:'',dist:'',rate:'',rooms:'',status:'researching',notes:''});
+  // Agent
+  const [agentMessages, setAgentMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [agentLoading, setAgentLoading] = useState(false);
+  // Music
+  const [songs, setSongs] = useState([]);
+  const [songUrl, setSongUrl] = useState('');
+  const [songTitle, setSongTitle] = useState('');
+  const [songArtist, setSongArtist] = useState('');
+  const [songCategory, setSongCategory] = useState(SONG_CATEGORIES[0]);
+  const [songAddedBy, setSongAddedBy] = useState('James');
+  const [expandedSong, setExpandedSong] = useState(null);
+  const [songFilter, setSongFilter] = useState('All');
+
+  const chatEndRef = useRef();
+  const toastRef = useRef();
+  const notesRef = useRef();
+  const hotelNotesRef = useRef();
+
+  useEffect(()=>{
+    async function load(){
+      const state=await loadAll();
+      setChecked(state.checked); setHotels(state.hotels); setNotes(state.notes);
+      setHotelNotes(state.hotelNotes); setCustomTasks(state.custom); setSongs(state.songs);
+      if(state.chatHistory.length>0){
+        setAgentMessages(state.chatHistory);
+      } else {
+        const days=Math.floor((new Date('2026-10-17')-new Date())/86400000);
+        setAgentMessages([{ role:'assistant', content:`Hi James & Karolina! 👋 I'm **Vera**, your wedding planning agent.\n\n*"Twelve years of love, one lifetime to go. Na Zawsze."*\n\nYou have a beautiful **${days} days** until October 17 at Youngblood Vineyard. You've already made great progress — venue, dress, caterer, photographer all sorted.\n\nI'm here whenever you need guidance, ideas, or just want to talk through the next step. No pressure, no rush — just your wedding, beautifully planned.\n\nWhat can I help you with?`, ts:Date.now() }]);
+      }
+      setLoading(false); setLastSync(new Date());
+      if(state.hotels.length>0)setHotelOpen(true);
+    }
+    load();
+    const poll=setInterval(async()=>{
+      const state=await loadAll();
+      setChecked(state.checked); setHotels(state.hotels); setNotes(state.notes);
+      setHotelNotes(state.hotelNotes); setCustomTasks(state.custom); setSongs(state.songs);
+      setLastSync(new Date());
+    },15000);
+    return()=>clearInterval(poll);
+  },[]);
+
+  useEffect(()=>{
+    if(tab==='agent')setTimeout(()=>chatEndRef.current?.scrollIntoView({behavior:'smooth'}),100);
+  },[agentMessages,tab]);
+
+  const showToast=(msg)=>{
+    setToast(msg); clearTimeout(toastRef.current);
+    toastRef.current=setTimeout(()=>setToast(''),2000);
+  };
+
+  const toggleTask=async(id)=>{
+    const next={...checked,[id]:!checked[id]};
+    setChecked(next); setSyncing(true);
+    await sharedSet(KEYS.checked,JSON.stringify(next));
+    setSyncing(false); setLastSync(new Date());
+    showToast(next[id]?'✓ Synced':'Unmarked');
+  };
+
+  const toggleCat=(id)=>setOpenCats(o=>({...o,[id]:o[id]===false?true:false}));
+
+  const addTask=async(catId)=>{
+    const title=(newTask[catId]||'').trim(); if(!title)return;
+    const id='custom_'+Date.now();
+    const next={...customTasks,[catId]:[...(customTasks[catId]||[]),{id,title}]};
+    setCustomTasks(next); setNewTask(n=>({...n,[catId]:''}));
+    await sharedSet(KEYS.custom,JSON.stringify(next)); showToast('Task added');
+  };
+
+  const addHotel=async()=>{
+    if(!hotelForm.name.trim()){showToast('Enter a hotel name');return;}
+    const next=[...hotels,{id:'h_'+Date.now(),...hotelForm}];
+    setHotels(next); setHotelForm({name:'',dist:'',rate:'',rooms:'',status:'researching',notes:''});
+    await sharedSet(KEYS.hotels,JSON.stringify(next)); showToast('Hotel saved & synced');
+  };
+
+  const deleteHotel=async(id)=>{
+    const next=hotels.filter(h=>h.id!==id); setHotels(next);
+    await sharedSet(KEYS.hotels,JSON.stringify(next)); showToast('Removed');
+  };
+
+  const saveNotesDebounced=useCallback((val)=>{
+    clearTimeout(notesRef.current);
+    notesRef.current=setTimeout(()=>sharedSet(KEYS.notes,val),1000);
+  },[]);
+
+  const saveHotelNotesDebounced=useCallback((val)=>{
+    clearTimeout(hotelNotesRef.current);
+    hotelNotesRef.current=setTimeout(()=>sharedSet(KEYS.hotelNotes,val),1000);
+  },[]);
+
+  // Music
+  const addSong=async()=>{
+    const ytId=extractYouTubeId(songUrl);
+    if(!songTitle.trim()){showToast('Enter a song title');return;}
+    const newSong={
+      id:'song_'+Date.now(), title:songTitle.trim(), artist:songArtist.trim(),
+      category:songCategory, addedBy:songAddedBy, ytId:ytId||null,
+      ytUrl:songUrl.trim(), thumbsJames:false, thumbsKarolina:false, ts:Date.now(),
+    };
+    const next=[...songs,newSong]; setSongs(next);
+    setSongTitle(''); setSongArtist(''); setSongUrl('');
+    await sharedSet(KEYS.songs,JSON.stringify(next)); showToast('Song added!');
+  };
+
+  const toggleThumb=async(songId,person)=>{
+    const key=person==='James'?'thumbsJames':'thumbsKarolina';
+    const next=songs.map(s=>s.id===songId?{...s,[key]:!s[key]}:s);
+    setSongs(next);
+    await sharedSet(KEYS.songs,JSON.stringify(next));
+    const song=next.find(s=>s.id===songId);
+    if(song.thumbsJames&&song.thumbsKarolina) showToast('🎉 Both approved!');
+  };
+
+  const deleteSong=async(id)=>{
+    const next=songs.filter(s=>s.id!==id); setSongs(next);
+    await sharedSet(KEYS.songs,JSON.stringify(next)); showToast('Removed');
+    if(expandedSong===id)setExpandedSong(null);
+  };
+
+  // Agent
+  const sendMessage=async(msgText)=>{
+    const text=(msgText||input).trim(); if(!text||agentLoading)return;
+    setInput('');
+    const userMsg={role:'user',content:text,ts:Date.now()};
+    const newMessages=[...agentMessages,userMsg];
+    setAgentMessages(newMessages); setAgentLoading(true);
+    try{
+      const sys=buildContext(checked,customTasks,hotels,notes,songs);
+      const apiMsgs=newMessages.map(m=>({role:m.role,content:m.content}));
+      const res=await fetch('https://api.anthropic.com/v1/messages',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:sys,messages:apiMsgs}),
+      });
+      const data=await res.json();
+      const reply=data.content?.map(b=>b.text||'').join('')||'Sorry, try again.';
+      const assistantMsg={role:'assistant',content:reply,ts:Date.now()};
+      const final=[...newMessages,assistantMsg];
+      setAgentMessages(final);
+      await sharedSet(KEYS.chat,JSON.stringify(final.slice(-20)));
+    }catch{
+      setAgentMessages(prev=>[...prev,{role:'assistant',content:'Connection issue — try again.',ts:Date.now()}]);
+    }
+    setAgentLoading(false);
+  };
+
+  const allTasks=CATEGORIES.flatMap(cat=>[...cat.tasks,...(customTasks[cat.id]||[])]);
+  const doneCount=allTasks.filter(t=>checked[t.id]).length;
+  const pct=allTasks.length?Math.round((doneCount/allTasks.length)*100):0;
+  const approvedCount=songs.filter(s=>s.thumbsJames&&s.thumbsKarolina).length;
+
+  const filteredSongs=songFilter==='All'?songs:songFilter==='✓ Approved'
+    ?songs.filter(s=>s.thumbsJames&&s.thumbsKarolina)
+    :songs.filter(s=>s.category===songFilter);
+
+  const inp=(placeholder,val,onChange,extra={})=>(
+    <input style={{width:'100%',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none',...extra}}
+      placeholder={placeholder} value={val} onChange={e=>onChange(e.target.value)}/>
+  );
+
+  if(loading)return(
+    <div style={{display:'flex',alignItems:'center',justifyContent:'center',height:'100vh',flexDirection:'column',gap:12}}>
+      <div style={{fontFamily:'Playfair Display,serif',fontSize:24,fontStyle:'italic',color:c.gold}}>Loading...</div>
+      <div style={{fontSize:12,color:c.muted,letterSpacing:2}}>SYNCING WITH CLOUD</div>
+    </div>
+  );
+
+  const TABS=[
+    ['tracker','📋 Planner'],
+    ['music','🎵 Music'],
+    ['agent','✨ Vera'],
+    ['groom','💍 Groom'],
+    ['bride','🌸 Bride'],
+  ];
+
+  return(
+    <>
+      {/* HEADER */}
+      <div style={{padding:'28px 20px 20px',textAlign:'center',borderBottom:`1px solid ${c.border}`,background:'linear-gradient(180deg,rgba(201,169,110,0.06) 0%,transparent 100%)'}}>
+        <div style={{fontSize:10,letterSpacing:4,textTransform:'uppercase',color:c.gold,marginBottom:6}}>October 17, 2026 · Youngblood Vineyard</div>
+        <h1 style={{fontFamily:'Playfair Display,serif',fontSize:'clamp(22px,5vw,38px)',fontWeight:400,letterSpacing:2,lineHeight:1.1}}>
+          James <em style={{fontStyle:'italic',color:c.gold}}>&</em> Karolina
+        </h1>
+        <div style={{marginTop:8,fontFamily:'Playfair Display,serif',fontStyle:'italic',fontSize:'clamp(12px,3vw,15px)',color:c.muted,lineHeight:1.5}}>
+          {TAGLINE} <span style={{color:c.gold}}>{TAGLINE_PL}</span>
+        </div>
+        <div style={{display:'inline-flex',alignItems:'center',gap:8,marginTop:12,padding:'6px 16px',background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:40,fontSize:12,color:c.gold,letterSpacing:1}}>
+          {getCountdown()}
+        </div>
+        <br/>
+        <a href="https://www.zola.com" target="_blank" style={{display:'inline-flex',alignItems:'center',gap:6,marginTop:8,padding:'5px 14px',border:`1px solid ${c.border2}`,borderRadius:40,fontSize:11,letterSpacing:'1.5px',textTransform:'uppercase',color:c.muted,textDecoration:'none'}}>🔗 Zola Website</a>
+      </div>
+
+      {/* SYNC */}
+      <div style={{display:'flex',alignItems:'center',justifyContent:'center',gap:8,padding:'6px 20px',fontSize:11,color:syncing?c.gold:c.done,letterSpacing:1}}>
+        {syncing?'⟳ Syncing...':`✓ Synced ${lastSync?.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}`}
+        <span style={{fontSize:10,color:c.muted}}>· All devices in sync</span>
+      </div>
+
+      {/* TAB BAR */}
+      <div style={{display:'flex',borderBottom:`1px solid ${c.border}`,background:c.surface,position:'sticky',top:0,zIndex:50,overflowX:'auto'}}>
+        {TABS.map(([t,l])=>(
+          <button key={t} onClick={()=>setTab(t)} style={{
+            flex:1,minWidth:60,padding:'12px 4px',background:'transparent',border:'none',cursor:'pointer',
+            fontFamily:'DM Sans,sans-serif',fontSize:11,letterSpacing:'1px',textTransform:'uppercase',
+            color:tab===t?c.gold:c.muted,
+            borderBottom:tab===t?`2px solid ${c.gold}`:'2px solid transparent',transition:'all 0.2s',
+            whiteSpace:'nowrap',
+          }}>{l}</button>
+        ))}
+      </div>
+
+      {/* ═══════════════ TRACKER TAB ═══════════════ */}
+      {tab==='tracker'&&(
+        <div style={{maxWidth:680,margin:'0 auto',padding:'20px 16px 60px'}}>
+          {/* Progress */}
+          <div style={{marginBottom:16}}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+              <span style={{fontSize:11,letterSpacing:2,textTransform:'uppercase',color:c.muted}}>Overall Progress</span>
+              <span style={{fontFamily:'Playfair Display,serif',fontSize:22,color:c.gold}}>{pct}%</span>
+            </div>
+            <div style={{height:3,background:c.border2,borderRadius:2,overflow:'hidden'}}>
+              <div style={{height:'100%',background:`linear-gradient(90deg,${c.goldDim},${c.gold})`,borderRadius:2,width:`${pct}%`,transition:'width 0.5s ease'}}/>
+            </div>
+            <div style={{fontSize:11,color:c.muted,marginTop:5,textAlign:'right'}}>{doneCount} of {allTasks.length} tasks · {approvedCount} songs approved</div>
+          </div>
+
+          {/* Calm welcome strip */}
+          <div style={{background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:6,padding:'10px 16px',fontSize:12,color:c.gold,textAlign:'center',marginBottom:20}}>
+            ✨ You're doing great — here's everything in one place, at your own pace
+          </div>
+
+          {/* Filters */}
+          <div style={{display:'flex',gap:6,marginBottom:20,overflowX:'auto'}}>
+            {[['all','All'],['todo','To Do'],['done','Done ✓'],['urgent','Priorities']].map(([f,l])=>(
+              <button key={f} onClick={()=>setFilter(f)} style={{flexShrink:0,padding:'6px 14px',borderRadius:40,border:filter===f?`1px solid ${c.goldDim}`:`1px solid ${c.border2}`,background:filter===f?c.goldGlow:'transparent',color:filter===f?c.gold:c.muted,fontFamily:'DM Sans,sans-serif',fontSize:11,letterSpacing:'1.5px',textTransform:'uppercase',cursor:'pointer'}}>{l}</button>
+            ))}
+          </div>
+
+          {/* Hotel block */}
+          <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:c.muted,marginBottom:10}}>🏨 Hotel Block</div>
+          <div style={{marginBottom:8,border:`1px solid ${c.border}`,borderRadius:8,overflow:'hidden'}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 18px',cursor:'pointer',background:c.surface,userSelect:'none'}} onClick={()=>setHotelOpen(o=>!o)}>
+              <div style={{display:'flex',alignItems:'center',gap:12}}>
+                <span>🏨</span><span style={{fontSize:13,fontWeight:500}}>Hotel Block Tracker</span>
+                <span style={{fontSize:11,color:c.muted}}>{hotels.length} hotel{hotels.length!==1?'s':''}</span>
+              </div>
+              <span style={{fontSize:12,color:c.muted,display:'inline-block',transform:hotelOpen?'rotate(180deg)':'',transition:'transform 0.25s'}}>▼</span>
+            </div>
+            {hotelOpen&&(
+              <div style={{padding:'16px 18px',borderTop:`1px solid ${c.border}`,display:'flex',flexDirection:'column',gap:10}}>
+                {hotels.map(h=>(
+                  <div key={h.id} style={{background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'12px 14px',position:'relative'}}>
+                    <button onClick={()=>deleteHotel(h.id)} style={{position:'absolute',top:10,right:12,background:'none',border:'none',color:c.muted,cursor:'pointer',fontSize:14}}>✕</button>
+                    <div style={{fontSize:14,fontWeight:500,marginBottom:4}}>{h.name}</div>
+                    <div style={{fontSize:12,color:c.muted,lineHeight:1.6}}>
+                      {h.dist&&`📍 ${h.dist}`}{h.rate&&` · ${h.rate}/night`}{h.rooms&&` · ${h.rooms} rooms`}
+                      {h.notes&&<><br/>{h.notes}</>}
+                    </div>
+                    <span style={{display:'inline-block',marginTop:6,fontSize:10,letterSpacing:'1.5px',textTransform:'uppercase',padding:'2px 8px',borderRadius:20,fontWeight:500,...STATUS_STYLES[h.status]}}>
+                      {{researching:'Researching',contacted:'Contacted',booked:'Booked ✓'}[h.status]}
+                    </span>
+                  </div>
+                ))}
+                {['name','dist','rate','rooms'].map(field=>(
+                  <div key={field}>
+                    <label style={{display:'block',fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:4}}>{{name:'Hotel Name',dist:'Distance',rate:'Rate/Night',rooms:'Block Size'}[field]}</label>
+                    {inp({name:'e.g. Marriott Troy',dist:'e.g. 4 miles',rate:'e.g. $129',rooms:'e.g. 15'}[field],hotelForm[field],v=>setHotelForm(f=>({...f,[field]:v})))}
+                  </div>
+                ))}
+                <div>
+                  <label style={{display:'block',fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Status</label>
+                  <select style={{width:'100%',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none'}} value={hotelForm.status} onChange={e=>setHotelForm(f=>({...f,status:e.target.value}))}>
+                    <option value="researching">Researching</option>
+                    <option value="contacted">Contacted</option>
+                    <option value="booked">Booked ✓</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{display:'block',fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Notes</label>
+                  <textarea style={{width:'100%',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none',resize:'vertical',minHeight:60}} value={hotelForm.notes} onChange={e=>setHotelForm(f=>({...f,notes:e.target.value}))} placeholder="Sales contact, cutoff date, perks..."/>
+                </div>
+                <button onClick={addHotel} style={{width:'100%',background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:6,color:c.gold,fontFamily:'DM Sans,sans-serif',fontSize:12,letterSpacing:'1.5px',textTransform:'uppercase',padding:10,cursor:'pointer'}}>+ Add Hotel</button>
+                <div style={{borderTop:`1px solid ${c.border}`,paddingTop:12}}>
+                  <label style={{display:'block',fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:6}}>Notes on Hotel Block</label>
+                  <textarea style={{width:'100%',minHeight:70,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:12,fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none',resize:'vertical',lineHeight:1.6}} value={hotelNotes} onChange={e=>{setHotelNotes(e.target.value);saveHotelNotesDebounced(e.target.value);}} placeholder="Shuttle ideas, notes for Polish family..."/>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Checklist */}
+          <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:c.muted,margin:'24px 0 10px'}}>📋 Wedding Checklist</div>
+          {CATEGORIES.map(cat=>{
+            const allT=[...cat.tasks,...(customTasks[cat.id]||[])];
+            let visible=allT;
+            if(filter==='todo')visible=allT.filter(t=>!checked[t.id]);
+            if(filter==='done')visible=allT.filter(t=>!!checked[t.id]);
+            if(filter==='urgent')visible=allT.filter(t=>t.badge==='urgent'&&!checked[t.id]);
+            if(filter!=='all'&&visible.length===0)return null;
+            const catDone=allT.filter(t=>checked[t.id]).length;
+            const isOpen=openCats[cat.id]!==false;
+            return(
+              <div key={cat.id} style={{marginBottom:8,border:`1px solid ${c.border}`,borderRadius:8,overflow:'hidden'}}>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 18px',cursor:'pointer',background:c.surface,userSelect:'none'}} onClick={()=>toggleCat(cat.id)}>
+                  <div style={{display:'flex',alignItems:'center',gap:12}}>
+                    <span>{cat.icon}</span>
+                    <span style={{fontSize:13,fontWeight:500}}>{cat.name}</span>
+                    <span style={{fontSize:11,color:c.muted}}>{catDone}/{allT.length}</span>
+                  </div>
+                  <span style={{fontSize:12,color:c.muted,display:'inline-block',transform:isOpen?'rotate(180deg)':'',transition:'transform 0.25s'}}>▼</span>
+                </div>
+                {isOpen&&(
+                  <div style={{borderTop:`1px solid ${c.border}`}}>
+                    {visible.map((t,i)=>{
+                      const isChecked=!!checked[t.id];
+                      const badge=isChecked?'done':(t.badge||'');
+                      const label=BADGE_LABELS[badge]||'';
+                      return(
+                        <div key={t.id} onClick={()=>toggleTask(t.id)} style={{display:'flex',alignItems:'flex-start',gap:14,padding:'13px 18px',borderBottom:i<visible.length-1?`1px solid ${c.border}`:'none',cursor:'pointer',background:isChecked?'rgba(106,158,122,0.04)':'transparent'}}>
+                          <div style={{width:18,height:18,borderRadius:'50%',border:isChecked?`1.5px solid ${c.done}`:`1.5px solid ${c.border2}`,flexShrink:0,marginTop:2,display:'flex',alignItems:'center',justifyContent:'center',fontSize:10,background:isChecked?c.done:'transparent',color:'#fff'}}>
+                            {isChecked?'✓':''}
+                          </div>
+                          <div style={{flex:1}}>
+                            <div style={{fontSize:14,lineHeight:1.4,color:isChecked?c.muted:c.text,textDecoration:isChecked?'line-through':'none',textDecorationColor:c.muted}}>{t.title}</div>
+                            {t.note&&<div style={{fontSize:12,color:c.muted,marginTop:3,lineHeight:1.5}}>{t.note}</div>}
+                            {label&&<div style={{marginTop:5}}><span style={BADGE_STYLES[badge]}>{label}</span></div>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div style={{display:'flex',gap:8,padding:'10px 18px',background:c.surface,borderTop:`1px solid ${c.border}`}}>
+                      <input style={{flex:1,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none'}}
+                        placeholder="Add a task..." value={newTask[cat.id]||''} onChange={e=>setNewTask(n=>({...n,[cat.id]:e.target.value}))} onKeyDown={e=>{if(e.key==='Enter')addTask(cat.id);}}/>
+                      <button onClick={()=>addTask(cat.id)} style={{background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:6,color:c.gold,fontSize:18,width:36,height:36,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}}>+</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* Shared Notes */}
+          <div style={{fontSize:10,letterSpacing:3,textTransform:'uppercase',color:c.muted,margin:'24px 0 10px'}}>📝 Shared Notes</div>
+          <div style={{background:c.surface,border:`1px solid ${c.border}`,borderRadius:8,padding:'16px 18px'}}>
+            <textarea style={{width:'100%',minHeight:100,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:12,fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none',resize:'vertical',lineHeight:1.6}}
+              value={notes} onChange={e=>{setNotes(e.target.value);saveNotesDebounced(e.target.value);}} placeholder="Ideas, decisions, open questions — shared between both of you..."/>
+            <div style={{fontSize:10,color:c.muted,marginTop:6,letterSpacing:1}}>Saves automatically · Synced to all devices</div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ MUSIC TAB ═══════════════ */}
+      {tab==='music'&&(
+        <div style={{maxWidth:680,margin:'0 auto',padding:'20px 16px 60px'}}>
+          <div style={{fontFamily:'Playfair Display,serif',fontStyle:'italic',fontSize:18,color:c.gold,textAlign:'center',marginBottom:4}}>Our Soundtrack</div>
+          <div style={{fontSize:11,color:c.muted,textAlign:'center',marginBottom:20,letterSpacing:1}}>Both hearts = approved · {songs.filter(s=>s.thumbsJames&&s.thumbsKarolina).length} songs approved of {songs.length}</div>
+
+          {/* Add song form */}
+          <div style={{background:c.surface,border:`1px solid ${c.border}`,borderRadius:8,padding:'16px 18px',marginBottom:16}}>
+            <div style={{fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:12}}>Add a Song</div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:8}}>
+              <div>
+                <label style={{display:'block',fontSize:10,letterSpacing:1.5,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Song Title *</label>
+                {inp('e.g. Can\'t Help Falling in Love',songTitle,setSongTitle)}
+              </div>
+              <div>
+                <label style={{display:'block',fontSize:10,letterSpacing:1.5,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Artist</label>
+                {inp('e.g. Elvis Presley',songArtist,setSongArtist)}
+              </div>
+            </div>
+            <div style={{marginBottom:8}}>
+              <label style={{display:'block',fontSize:10,letterSpacing:1.5,textTransform:'uppercase',color:c.muted,marginBottom:4}}>YouTube URL (paste any YouTube link)</label>
+              {inp('https://youtube.com/watch?v=...',songUrl,setSongUrl)}
+            </div>
+            <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:8,marginBottom:12}}>
+              <div>
+                <label style={{display:'block',fontSize:10,letterSpacing:1.5,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Category</label>
+                <select style={{width:'100%',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none'}} value={songCategory} onChange={e=>setSongCategory(e.target.value)}>
+                  {SONG_CATEGORIES.map(sc=><option key={sc} value={sc}>{sc}</option>)}
+                </select>
+              </div>
+              <div>
+                <label style={{display:'block',fontSize:10,letterSpacing:1.5,textTransform:'uppercase',color:c.muted,marginBottom:4}}>Added by</label>
+                <select style={{width:'100%',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'8px 12px',fontFamily:'DM Sans,sans-serif',fontSize:13,color:c.text,outline:'none'}} value={songAddedBy} onChange={e=>setSongAddedBy(e.target.value)}>
+                  <option>James</option>
+                  <option>Karolina</option>
+                </select>
+              </div>
+            </div>
+            <button onClick={addSong} style={{width:'100%',background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:6,color:c.gold,fontFamily:'DM Sans,sans-serif',fontSize:12,letterSpacing:'1.5px',textTransform:'uppercase',padding:10,cursor:'pointer'}}>+ Add Song</button>
+          </div>
+
+          {/* Filter bar */}
+          <div style={{display:'flex',gap:6,marginBottom:16,overflowX:'auto'}}>
+            {['All','✓ Approved',...SONG_CATEGORIES].map(f=>(
+              <button key={f} onClick={()=>setSongFilter(f)} style={{flexShrink:0,padding:'5px 12px',borderRadius:40,border:songFilter===f?`1px solid ${c.goldDim}`:`1px solid ${c.border2}`,background:songFilter===f?c.goldGlow:'transparent',color:songFilter===f?c.gold:c.muted,fontFamily:'DM Sans,sans-serif',fontSize:10,letterSpacing:'1px',textTransform:'uppercase',cursor:'pointer',whiteSpace:'nowrap'}}>
+                {f}
+              </button>
+            ))}
+          </div>
+
+          {/* Song list */}
+          {filteredSongs.length===0&&(
+            <div style={{textAlign:'center',padding:'40px 20px',color:c.muted,fontFamily:'Playfair Display,serif',fontStyle:'italic',fontSize:16}}>
+              {songs.length===0?'Add your first song above ♪':'No songs in this category yet'}
+            </div>
+          )}
+          {filteredSongs.map(song=>{
+            const approved=song.thumbsJames&&song.thumbsKarolina;
+            const isExpanded=expandedSong===song.id;
+            return(
+              <div key={song.id} className="song-card" style={{marginBottom:8,border:`1px solid ${approved?'rgba(106,158,122,0.4)':c.border}`,borderRadius:8,overflow:'hidden',background:approved?'rgba(106,158,122,0.04)':c.surface}}>
+                {/* Song header */}
+                <div style={{display:'flex',alignItems:'center',gap:12,padding:'12px 16px',cursor:'pointer'}} onClick={()=>setExpandedSong(isExpanded?null:song.id)}>
+                  <div style={{flex:1,minWidth:0}}>
+                    <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                      <span style={{fontSize:14,fontWeight:500,color:approved?c.done:c.text}}>{song.title}</span>
+                      {approved&&<span style={{fontSize:10,background:'rgba(106,158,122,0.15)',color:c.done,border:'1px solid rgba(106,158,122,0.3)',padding:'1px 7px',borderRadius:20,letterSpacing:1,textTransform:'uppercase',fontWeight:500}}>✓ Approved</span>}
+                    </div>
+                    {song.artist&&<div style={{fontSize:12,color:c.muted,marginTop:2}}>{song.artist}</div>}
+                    <div style={{fontSize:10,color:c.muted,marginTop:3,letterSpacing:1,textTransform:'uppercase'}}>{song.category} · Added by {song.addedBy}</div>
+                  </div>
+                  {/* Thumbs */}
+                  <div style={{display:'flex',gap:6,flexShrink:0}}>
+                    <button onClick={e=>{e.stopPropagation();toggleThumb(song.id,'James');}} style={{width:34,height:34,borderRadius:'50%',border:`1px solid ${song.thumbsJames?c.gold:c.border2}`,background:song.thumbsJames?c.goldGlow:'transparent',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center'}} title="James approves">
+                      {song.thumbsJames?'👍':'👍'}
+                    </button>
+                    <button onClick={e=>{e.stopPropagation();toggleThumb(song.id,'Karolina');}} style={{width:34,height:34,borderRadius:'50%',border:`1px solid ${song.thumbsKarolina?'#cc8899':c.border2}`,background:song.thumbsKarolina?'rgba(204,136,153,0.15)':'transparent',cursor:'pointer',fontSize:15,display:'flex',alignItems:'center',justifyContent:'center'}} title="Karolina approves">
+                      {song.thumbsKarolina?'👍':'👍'}
+                    </button>
+                    <span style={{fontSize:11,color:c.muted,display:'flex',alignItems:'center',gap:2}}>
+                      <span style={{color:song.thumbsJames?c.gold:c.border2,fontSize:13}}>J</span>
+                      <span style={{color:song.thumbsKarolina?'#cc8899':c.border2,fontSize:13}}>K</span>
+                    </span>
+                  </div>
+                  <span style={{fontSize:11,color:c.muted,transition:'transform 0.2s',display:'inline-block',transform:isExpanded?'rotate(180deg)':''}}>▼</span>
+                </div>
+
+                {/* Expanded — YouTube embed */}
+                {isExpanded&&(
+                  <div style={{borderTop:`1px solid ${c.border}`,padding:'12px 16px'}}>
+                    {song.ytId?(
+                      <div style={{position:'relative',paddingBottom:'56.25%',height:0,borderRadius:6,overflow:'hidden',marginBottom:10}}>
+                        <iframe
+                          src={`https://www.youtube.com/embed/${song.ytId}`}
+                          style={{position:'absolute',top:0,left:0,width:'100%',height:'100%',borderRadius:6}}
+                          allowFullScreen
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        />
+                      </div>
+                    ):(
+                      <div style={{padding:'20px',textAlign:'center',background:c.surface2,borderRadius:6,marginBottom:10}}>
+                        <div style={{fontSize:13,color:c.muted}}>No YouTube link added</div>
+                        {song.ytUrl&&<a href={song.ytUrl} target="_blank" style={{fontSize:12,color:c.gold,textDecoration:'none',display:'block',marginTop:4}}>Open link ↗</a>}
+                      </div>
+                    )}
+                    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                      <div style={{fontSize:12,color:c.muted}}>
+                        <span style={{color:song.thumbsJames?c.gold:c.border2}}>♥ James</span>
+                        {' · '}
+                        <span style={{color:song.thumbsKarolina?'#cc8899':c.border2}}>♥ Karolina</span>
+                      </div>
+                      <button onClick={()=>deleteSong(song.id)} style={{background:'none',border:'none',color:c.muted,cursor:'pointer',fontSize:12,letterSpacing:1,textTransform:'uppercase'}}>Remove</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ═══════════════ AGENT TAB ═══════════════ */}
+      {tab==='agent'&&(
+        <div style={{display:'flex',flexDirection:'column',height:'calc(100vh - 148px)'}}>
+          <div style={{flex:1,overflowY:'auto',padding:'16px 16px 0'}}>
+            <div style={{maxWidth:660,margin:'0 auto'}}>
+              {agentMessages.map((msg,i)=>(
+                <div key={i} className="agent-msg" style={{marginBottom:16,display:'flex',flexDirection:'column',alignItems:msg.role==='user'?'flex-end':'flex-start'}}>
+                  {msg.role==='assistant'&&<div style={{fontSize:9,letterSpacing:2,textTransform:'uppercase',color:c.gold,marginBottom:5}}>✨ Vera</div>}
+                  <div style={{maxWidth:'88%',padding:'12px 16px',borderRadius:msg.role==='user'?'18px 18px 4px 18px':'18px 18px 18px 4px',background:msg.role==='user'?c.goldGlow:c.surface,border:msg.role==='user'?`1px solid ${c.goldDim}`:`1px solid ${c.border}`,fontSize:14,lineHeight:1.6,color:c.text}}>
+                    {msg.role==='assistant'?<div dangerouslySetInnerHTML={{__html:renderMarkdown(msg.content)}}/>:msg.content}
+                  </div>
+                  <div style={{fontSize:10,color:c.muted,marginTop:4}}>{msg.ts?new Date(msg.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}</div>
+                </div>
+              ))}
+              {agentLoading&&(
+                <div style={{marginBottom:16,display:'flex',flexDirection:'column',alignItems:'flex-start'}}>
+                  <div style={{fontSize:9,letterSpacing:2,textTransform:'uppercase',color:c.gold,marginBottom:5}}>✨ Vera</div>
+                  <div style={{padding:'14px 18px',borderRadius:'18px 18px 18px 4px',background:c.surface,border:`1px solid ${c.border}`,display:'flex',gap:5,alignItems:'center'}}>
+                    <span className="typing-dot"/><span className="typing-dot"/><span className="typing-dot"/>
+                  </div>
+                </div>
+              )}
+              <div ref={chatEndRef}/>
+            </div>
+          </div>
+          {agentMessages.length<=2&&(
+            <div style={{padding:'0 16px 8px',maxWidth:676,margin:'0 auto',width:'100%'}}>
+              <div style={{fontSize:10,letterSpacing:2,textTransform:'uppercase',color:c.muted,marginBottom:8}}>Quick prompts</div>
+              <div style={{display:'flex',gap:6,overflowX:'auto',paddingBottom:4}}>
+                {QUICK_PROMPTS.map((q,i)=>(
+                  <button key={i} className="quick-btn" onClick={()=>sendMessage(q.prompt)} style={{flexShrink:0,padding:'7px 12px',background:'rgba(201,169,110,0.06)',border:`1px solid ${c.border2}`,borderRadius:20,color:c.muted,fontFamily:'DM Sans,sans-serif',fontSize:11,cursor:'pointer',whiteSpace:'nowrap'}}>{q.label}</button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div style={{padding:'10px 16px 16px',background:c.surface,borderTop:`1px solid ${c.border}`}}>
+            <div style={{maxWidth:660,margin:'0 auto',display:'flex',gap:8,alignItems:'flex-end'}}>
+              <textarea style={{flex:1,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:12,padding:'11px 14px',fontFamily:'DM Sans,sans-serif',fontSize:14,color:c.text,outline:'none',resize:'none',lineHeight:1.5,maxHeight:120,minHeight:44}}
+                placeholder="Ask Vera anything about your wedding..." value={input}
+                onChange={e=>{setInput(e.target.value);e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,120)+'px';}}
+                onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}} rows={1}/>
+              <button onClick={()=>sendMessage()} disabled={!input.trim()||agentLoading} style={{width:44,height:44,borderRadius:'50%',border:'none',cursor:input.trim()&&!agentLoading?'pointer':'default',background:input.trim()&&!agentLoading?c.gold:c.border2,color:input.trim()&&!agentLoading?'#0f0d0b':c.muted,fontSize:18,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,transition:'all 0.2s'}}>↑</button>
+            </div>
+            <div style={{textAlign:'center',fontSize:10,color:c.muted,marginTop:6,letterSpacing:0.5}}>Vera knows your full wedding · Chat history syncs between devices</div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ GROOM SECRET TAB ═══════════════ */}
+      {tab==='groom'&&(
+        <div style={{maxWidth:500,margin:'0 auto',padding:'60px 24px',textAlign:'center'}}>
+          <div style={{fontSize:40,marginBottom:16}}>💍</div>
+          <div style={{fontFamily:'Playfair Display,serif',fontSize:'clamp(20px,5vw,28px)',fontStyle:'italic',color:c.gold,marginBottom:8}}>For the Groom's Eyes Only</div>
+          <div style={{fontSize:13,color:c.muted,lineHeight:1.7,marginBottom:32}}>
+            A private space for your secret plans, romantic gestures, and everything you want to surprise Karolina with — before, during, and on the day.
+          </div>
+          <div style={{background:c.surface,border:`1px solid ${c.border}`,borderRadius:12,padding:'32px 24px'}}>
+            <div style={{fontSize:13,color:c.muted,marginBottom:20,fontStyle:'italic'}}>Coming soon — set your password to unlock this section</div>
+            <div style={{display:'flex',gap:8}}>
+              <input type="password" style={{flex:1,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'10px 14px',fontFamily:'DM Sans,sans-serif',fontSize:14,color:c.text,outline:'none'}} placeholder="Set a password..."/>
+              <button style={{background:c.goldGlow,border:`1px solid ${c.goldDim}`,borderRadius:6,color:c.gold,fontFamily:'DM Sans,sans-serif',fontSize:12,letterSpacing:'1px',textTransform:'uppercase',padding:'10px 16px',cursor:'pointer',whiteSpace:'nowrap'}}>Lock It</button>
+            </div>
+            <div style={{fontSize:11,color:c.muted,marginTop:10,letterSpacing:0.5}}>Only you will know this password. Karolina has her own separate section.</div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════ BRIDE SECRET TAB ═══════════════ */}
+      {tab==='bride'&&(
+        <div style={{maxWidth:500,margin:'0 auto',padding:'60px 24px',textAlign:'center'}}>
+          <div style={{fontSize:40,marginBottom:16}}>🌸</div>
+          <div style={{fontFamily:'Playfair Display,serif',fontSize:'clamp(20px,5vw,28px)',fontStyle:'italic',color:'#cc8899',marginBottom:8}}>For the Bride's Eyes Only</div>
+          <div style={{fontSize:13,color:c.muted,lineHeight:1.7,marginBottom:32}}>
+            Karolina's private space — secret plans, surprises for James, and anything she wants to keep just for herself leading up to the big day.
+          </div>
+          <div style={{background:c.surface,border:`1px solid ${c.border}`,borderRadius:12,padding:'32px 24px'}}>
+            <div style={{fontSize:13,color:c.muted,marginBottom:20,fontStyle:'italic'}}>Coming soon — set your password to unlock this section</div>
+            <div style={{display:'flex',gap:8}}>
+              <input type="password" style={{flex:1,background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:6,padding:'10px 14px',fontFamily:'DM Sans,sans-serif',fontSize:14,color:c.text,outline:'none'}} placeholder="Set a password..."/>
+              <button style={{background:'rgba(204,136,153,0.12)',border:'1px solid rgba(204,136,153,0.3)',borderRadius:6,color:'#cc8899',fontFamily:'DM Sans,sans-serif',fontSize:12,letterSpacing:'1px',textTransform:'uppercase',padding:'10px 16px',cursor:'pointer',whiteSpace:'nowrap'}}>Lock It</button>
+            </div>
+            <div style={{fontSize:11,color:c.muted,marginTop:10,letterSpacing:0.5}}>Only Karolina will know this password. James has his own separate section.</div>
+          </div>
+        </div>
+      )}
+
+      {toast&&<div style={{position:'fixed',bottom:24,left:'50%',transform:'translateX(-50%)',background:c.surface2,border:`1px solid ${c.border2}`,borderRadius:8,padding:'10px 20px',fontSize:13,color:c.gold,zIndex:999,whiteSpace:'nowrap',pointerEvents:'none'}}>{toast}</div>}
+    </>
+  );
+}
+
+ReactDOM.render(<App/>,document.getElementById('root'));
+</script>
+</body>
+</html>
